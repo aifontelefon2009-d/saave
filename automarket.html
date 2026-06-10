@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AutoMarket — Авторынок премиум-класса</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * { font-family: 'Inter', sans-serif; }
+        body { background: #0f172a; color: #e2e8f0; overflow-x: hidden; }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #1e293b; }
+        ::-webkit-scrollbar-thumb { background: #3b82f6; border-radius: 4px; }
+        .glass { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .glass-card { background: rgba(30, 41, 59, 0.6); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.05); transition: all 0.3s ease; }
+        .glass-card:hover { transform: translateY(-5px); border-color: rgba(59, 130, 246, 0.5); box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4); }
+        .gradient-text { background: linear-gradient(135deg, #60a5fa, #a78bfa, #f472b6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+        .btn-primary { background: linear-gradient(135deg, #3b82f6, #8b5cf6); transition: all 0.3s ease; }
+        .btn-primary:hover { transform: scale(1.05); box-shadow: 0 10px 30px rgba(59, 130, 246, 0.4); }
+        .btn-outline { border: 2px solid rgba(59, 130, 246, 0.5); transition: all 0.3s ease; }
+        .btn-outline:hover { background: rgba(59, 130, 246, 0.1); border-color: #3b82f6; }
+        .filter-btn.active { background: linear-gradient(135deg, #3b82f6, #8b5cf6); color: white; border-color: transparent; }
+        .price-tag { background: linear-gradient(135deg, #10b981, #059669); clip-path: polygon(0 0, 100% 0, 95% 100%, 0 100%); }
+        .spec-badge { background: rgba(59, 130, 246, 0.15); border: 1px solid rgba(59, 130, 246, 0.3); }
+        .nav-link { position: relative; transition: color 0.3s ease; }
+        .nav-link::after { content: ''; position: absolute; bottom: -4px; left: 0; width: 0; height: 2px; background: linear-gradient(90deg, #3b82f6, #8b5cf6); transition: width 0.3s ease; }
+        .nav-link:hover::after { width: 100%; }
+        .hero-bg { background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%); position: relative; overflow: hidden; }
+        .cart-badge { position: absolute; top: -8px; right: -8px; background: #ef4444; color: white; font-size: 10px; padding: 2px 6px; border-radius: 10px; font-weight: 700; }
+        .toast { position: fixed; bottom: 30px; right: 30px; background: linear-gradient(135deg, #10b981, #059669); color: white; padding: 16px 24px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3); transform: translateX(400px); transition: transform 0.4s ease; z-index: 1000; }
+        .toast.show { transform: translateX(0); }
+        .modal-overlay { background: rgba(0, 0, 0, 0.8); backdrop-filter: blur(8px); }
+        @keyframes float { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-10px); } }
+        .float-anim { animation: float 3s ease-in-out infinite; }
+        @keyframes slideIn { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+        .slide-in { animation: slideIn 0.6s ease-out forwards; }
+        .car-image-container { position: relative; overflow: hidden; background: linear-gradient(135deg, #1e293b, #334155); }
+    </style>
+</head>
+<body>
+    <nav class="fixed top-0 w-full z-50 glass">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center space-x-2">
+                    <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center">
+                        <i class="fas fa-car text-white text-lg"></i>
+                    </div>
+                    <span class="text-2xl font-bold gradient-text">AutoMarket</span>
+                </div>
+                <div class="hidden md:flex items-center space-x-8">
+                    <a href="#catalog" class="nav-link text-gray-300 hover:text-white font-medium">Каталог</a>
+                    <a href="#showroom" class="nav-link text-gray-300 hover:text-white font-medium">3D Шоурум</a>
+                    <a href="#brands" class="nav-link text-gray-300 hover:text-white font-medium">Бренды</a>
+                    <a href="#about" class="nav-link text-gray-300 hover:text-white font-medium">О нас</a>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <button onclick="toggleCart()" class="relative p-2 text-gray-300 hover:text-white transition">
+                        <i class="fas fa-shopping-cart text-xl"></i>
+                        <span id="cart-badge" class="cart-badge hidden">0</span>
+                    </button>
+                    <button class="btn-primary px-6 py-2 rounded-full font-semibold text-white">Войти</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <section class="hero-bg min-h-screen flex items-center pt-16">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
+            <div class="grid lg:grid-cols-2 gap-12 items-center">
+                <div class="slide-in">
+                    <div class="inline-flex items-center space-x-2 px-4 py-2 rounded-full bg-blue-500/10 border border-blue-500/30 mb-6">
+                        <span class="w-2 h-2 rounded-full bg-blue-400 animate-pulse"></span>
+                        <span class="text-blue-400 text-sm font-medium">Новое поколение авторынка</span>
+                    </div>
+                    <h1 class="text-5xl lg:text-7xl font-bold mb-6 leading-tight">
+                        Найди свой <br><span class="gradient-text">идеальный</span><br>автомобиль
+                    </h1>
+                    <p class="text-xl text-gray-400 mb-8 max-w-lg">Погрузись в мир премиальных автомобилей с 3D-просмотром. Более 500 моделей от ведущих мировых брендов.</p>
+                    <div class="flex flex-wrap gap-4">
+                        <button onclick="scrollToCatalog()" class="btn-primary px-8 py-4 rounded-full font-semibold text-white text-lg"><i class="fas fa-search mr-2"></i>Исследовать</button>
+                        <button onclick="scrollToShowroom()" class="btn-outline px-8 py-4 rounded-full font-semibold text-white text-lg"><i class="fas fa-cube mr-2"></i>3D Шоурум</button>
+                    </div>
+                    <div class="mt-12 flex items-center space-x-8">
+                        <div><div class="text-3xl font-bold text-white">500+</div><div class="text-gray-400">Моделей</div></div>
+                        <div class="w-px h-12 bg-gray-700"></div>
+                        <div><div class="text-3xl font-bold text-white">50+</div><div class="text-gray-400">Брендов</div></div>
+                        <div class="w-px h-12 bg-gray-700"></div>
+                        <div><div class="text-3xl font-bold text-white">4D</div><div class="text-gray-400">Просмотр</div></div>
+                    </div>
+                </div>
+                <div class="relative float-anim">
+                    <div id="hero-canvas-container" class="w-full h-[500px] rounded-2xl overflow-hidden shadow-2xl bg-gradient-to-b from-slate-800 to-slate-900">
+                        <canvas id="hero-canvas"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="showroom" class="py-20 bg-slate-900">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-12">
+                <h2 class="text-4xl font-bold mb-4">3D <span class="gradient-text">Шоурум</span></h2>
+                <p class="text-gray-400 text-lg">Вращай, масштабируй и изучай детали в реальном времени</p>
+            </div>
+            <div class="grid lg:grid-cols-3 gap-8">
+                <div class="lg:col-span-2">
+                    <div class="rounded-2xl overflow-hidden shadow-2xl border border-slate-700">
+                        <div id="showroom-canvas-wrapper" class="w-full h-[500px] bg-gradient-to-b from-slate-800 to-slate-900 relative">
+                            <canvas id="showroom-canvas"></canvas>
+                            <div class="absolute bottom-4 left-4 glass px-4 py-2 rounded-lg text-sm text-gray-300">
+                                <i class="fas fa-mouse mr-2"></i>ЛКМ — вращение | Колёсико — масштаб
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="space-y-4">
+                    <div class="glass-card p-6 rounded-2xl">
+                        <h3 class="text-xl font-bold mb-4">Выбор модели</h3>
+                        <div class="space-y-3" id="showroom-models"></div>
+                    </div>
+                    <div class="glass-card p-6 rounded-2xl">
+                        <h3 class="text-xl font-bold mb-4">Цвет кузова</h3>
+                        <div class="grid grid-cols-4 gap-3" id="color-picker"></div>
+                    </div>
+                    <div class="glass-card p-6 rounded-2xl">
+                        <h3 class="text-xl font-bold mb-4">Характеристики</h3>
+                        <div id="showroom-specs" class="space-y-2 text-sm"></div>
+                    </div>
+                    <button onclick="addToCartFromShowroom()" class="w-full btn-primary py-4 rounded-xl font-bold text-lg text-white">
+                        <i class="fas fa-shopping-cart mr-2"></i>В корзину — <span id="showroom-price">0 ₽</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="brands" class="py-20 bg-slate-800/50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-12">
+                <h2 class="text-4xl font-bold mb-4">Популярные <span class="gradient-text">бренды</span></h2>
+                <p class="text-gray-400">Официальные дилеры ведущих мировых производителей</p>
+            </div>
+            <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-6" id="brands-grid"></div>
+        </div>
+    </section>
+
+    <section id="catalog" class="py-20 bg-slate-900">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-12 gap-6">
+                <div>
+                    <h2 class="text-4xl font-bold mb-2">Каталог <span class="gradient-text">автомобилей</span></h2>
+                    <p class="text-gray-400">Найди автомобиль своей мечты</p>
+                </div>
+                <div class="flex flex-wrap gap-3" id="filter-buttons">
+                    <button class="filter-btn active px-5 py-2 rounded-full border border-slate-600 text-sm font-medium transition" data-filter="all">Все</button>
+                    <button class="filter-btn px-5 py-2 rounded-full border border-slate-600 text-sm font-medium transition" data-filter="sedan">Седаны</button>
+                    <button class="filter-btn px-5 py-2 rounded-full border border-slate-600 text-sm font-medium transition" data-filter="suv">Внедорожники</button>
+                    <button class="filter-btn px-5 py-2 rounded-full border border-slate-600 text-sm font-medium transition" data-filter="sport">Спорткары</button>
+                    <button class="filter-btn px-5 py-2 rounded-full border border-slate-600 text-sm font-medium transition" data-filter="electric">Электро</button>
+                </div>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-4 mb-8">
+                <div class="flex-1 relative">
+                    <i class="fas fa-search absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+                    <input type="text" id="search-input" placeholder="Поиск по модели, бренду..." class="w-full pl-12 pr-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white placeholder-gray-400 focus:outline-none focus:border-blue-500 transition">
+                </div>
+                <select id="sort-select" class="px-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white focus:outline-none focus:border-blue-500 cursor-pointer">
+                    <option value="price-asc">Цена: по возрастанию</option>
+                    <option value="price-desc">Цена: по убыванию</option>
+                    <option value="name">По названию</option>
+                    <option value="year">По году</option>
+                </select>
+            </div>
+            <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-8" id="cars-grid"></div>
+            <div class="flex justify-center mt-12 space-x-2" id="pagination"></div>
+        </div>
+    </section>
+
+    <section class="py-20 bg-slate-800/30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid md:grid-cols-3 gap-8">
+                <div class="glass-card p-8 rounded-2xl text-center">
+                    <div class="w-16 h-16 mx-auto mb-6 rounded-2xl bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center"><i class="fas fa-cube text-2xl text-white"></i></div>
+                    <h3 class="text-xl font-bold mb-3">3D Просмотр</h3>
+                    <p class="text-gray-400">Изучайте автомобиль со всех сторон в интерактивном 3D-режиме перед покупкой</p>
+                </div>
+                <div class="glass-card p-8 rounded-2xl text-center">
+                    <div class="w-16 h-16 mx-auto mb-6 rounded-2xl bg-gradient-to-br from-green-500 to-teal-600 flex items-center justify-center"><i class="fas fa-shield-alt text-2xl text-white"></i></div>
+                    <h3 class="text-xl font-bold mb-3">Гарантия качества</h3>
+                    <p class="text-gray-400">Все автомобили проходят 150-пунктовую проверку перед размещением на площадке</p>
+                </div>
+                <div class="glass-card p-8 rounded-2xl text-center">
+                    <div class="w-16 h-16 mx-auto mb-6 rounded-2xl bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center"><i class="fas fa-bolt text-2xl text-white"></i></div>
+                    <h3 class="text-xl font-bold mb-3">Мгновенная доставка</h3>
+                    <p class="text-gray-400">Доставка в любую точку страны в течение 3 дней с полным страхованием</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div id="cart-modal" class="fixed inset-0 z-50 hidden">
+        <div class="modal-overlay absolute inset-0" onclick="toggleCart()"></div>
+        <div class="absolute right-0 top-0 h-full w-full max-w-md bg-slate-900 border-l border-slate-700 shadow-2xl transform translate-x-full transition-transform duration-300" id="cart-panel">
+            <div class="p-6 h-full flex flex-col">
+                <div class="flex items-center justify-between mb-6">
+                    <h2 class="text-2xl font-bold">Корзина</h2>
+                    <button onclick="toggleCart()" class="p-2 hover:bg-slate-800 rounded-lg transition"><i class="fas fa-times text-xl"></i></button>
+                </div>
+                <div id="cart-items" class="flex-1 overflow-y-auto space-y-4"></div>
+                <div class="border-t border-slate-700 pt-4 mt-4">
+                    <div class="flex justify-between mb-4 text-lg"><span class="text-gray-400">Итого:</span><span id="cart-total" class="font-bold text-xl">0 ₽</span></div>
+                    <button onclick="checkout()" class="w-full btn-primary py-4 rounded-xl font-bold text-lg text-white">Оформить заказ</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="car-modal" class="fixed inset-0 z-50 hidden">
+        <div class="modal-overlay absolute inset-0" onclick="closeCarModal()"></div>
+        <div class="absolute inset-4 md:inset-10 bg-slate-900 rounded-2xl overflow-hidden shadow-2xl flex flex-col">
+            <div class="flex items-center justify-between p-6 border-b border-slate-700">
+                <h2 id="modal-car-name" class="text-2xl font-bold"></h2>
+                <button onclick="closeCarModal()" class="p-2 hover:bg-slate-800 rounded-lg transition"><i class="fas fa-times text-xl"></i></button>
+            </div>
+            <div class="flex-1 overflow-y-auto p-6">
+                <div class="grid lg:grid-cols-2 gap-8">
+                    <div id="modal-car-image" class="rounded-2xl overflow-hidden bg-gradient-to-br from-slate-800 to-slate-700 h-64 lg:h-96 flex items-center justify-center"></div>
+                    <div class="space-y-6">
+                        <div>
+                            <div class="price-tag inline-block px-6 py-2 text-white font-bold text-2xl mb-4" id="modal-car-price"></div>
+                            <p id="modal-car-desc" class="text-gray-400"></p>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="spec-badge p-4 rounded-xl"><div class="text-gray-400 text-sm mb-1">Двигатель</div><div id="modal-car-engine" class="font-semibold"></div></div>
+                            <div class="spec-badge p-4 rounded-xl"><div class="text-gray-400 text-sm mb-1">Мощность</div><div id="modal-car-power" class="font-semibold"></div></div>
+                            <div class="spec-badge p-4 rounded-xl"><div class="text-gray-400 text-sm mb-1">Разгон 0-100</div><div id="modal-car-accel" class="font-semibold"></div></div>
+                            <div class="spec-badge p-4 rounded-xl"><div class="text-gray-400 text-sm mb-1">Макс. скорость</div><div id="modal-car-speed" class="font-semibold"></div></div>
+                        </div>
+                        <button onclick="addToCartFromModal()" class="w-full btn-primary py-4 rounded-xl font-bold text-lg text-white"><i class="fas fa-shopping-cart mr-2"></i>Добавить в корзину</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="toast"><i class="fas fa-check-circle mr-2"></i><span id="toast-message">Добавлено в корзину!</span></div>
+
+    <footer class="bg-slate-950 py-12 border-t border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid md:grid-cols-4 gap-8">
+                <div>
+                    <div class="flex items-center space-x-2 mb-4">
+                        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center"><i class="fas fa-car text-white text-sm"></i></div>
+                        <span class="text-xl font-bold gradient-text">AutoMarket</span>
+                    </div>
+                    <p class="text-gray-400 text-sm">Первый в России авторынок с полноценным 3D-просмотром автомобилей</p>
+                </div>
+                <div>
+                    <h4 class="font-bold mb-4">Каталог</h4>
+                    <ul class="space-y-2 text-gray-400 text-sm">
+                        <li><a href="#" class="hover:text-white transition">Седаны</a></li>
+                        <li><a href="#" class="hover:text-white transition">Внедорожники</a></li>
+                        <li><a href="#" class="hover:text-white transition">Спорткары</a></li>
+                        <li><a href="#" class="hover:text-white transition">Электромобили</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="font-bold mb-4">Компания</h4>
+                    <ul class="space-y-2 text-gray-400 text-sm">
+                        <li><a href="#" class="hover:text-white transition">О нас</a></li>
+                        <li><a href="#" class="hover:text-white transition">Контакты</a></li>
+                        <li><a href="#" class="hover:text-white transition">Вакансии</a></li>
+                        <li><a href="#" class="hover:text-white transition">Блог</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="font-bold mb-4">Контакты</h4>
+                    <ul class="space-y-2 text-gray-400 text-sm">
+                        <li><i class="fas fa-phone mr-2"></i>8 (800) 555-35-35</li>
+                        <li><i class="fas fa-envelope mr-2"></i>info@automarket.ru</li>
+                        <li><i class="fas fa-map-marker-alt mr-2"></i>Москва, ул. Автомобильная, 1</li>
+                    </ul>
+                    <div class="flex space-x-4 mt-4">
+                        <a href="#" class="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center hover:bg-blue-600 transition"><i class="fab fa-vk"></i></a>
+                        <a href="#" class="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center hover:bg-blue-400 transition"><i class="fab fa-telegram"></i></a>
+                        <a href="#" class="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center hover:bg-pink-600 transition"><i class="fab fa-instagram"></i></a>
+                    </div>
+                </div>
+            </div>
+            <div class="border-t border-slate-800 mt-8 pt-8 text-center text-gray-500 text-sm">© 2024 AutoMarket. Все права защищены.</div>
+        </div>
+    </footer>
+
+    <script>
+        const cars = [
+            { id: 1, brand: 'Mercedes-Benz', model: 'S-Class', type: 'sedan', year: 2024, price: 12500000, engine: '3.0 L6', power: '435 л.с.', accel: '4.9 с', speed: '250 км/ч', color: '#c0c0c0', desc: 'Флагманский седан премиум-класса с революционным дизайном и передовыми технологиями.', specs: { fuel: 'Бензин', drive: 'Полный', transmission: 'Автомат', seats: 5 } },
+            { id: 2, brand: 'BMW', model: 'X7', type: 'suv', year: 2024, price: 9800000, engine: '3.0 L6', power: '381 л.с.', accel: '5.4 с', speed: '245 км/ч', color: '#1e3a5f', desc: 'Роскошный внедорожник с третьим рядом сидений и непревзойдённым комфортом.', specs: { fuel: 'Дизель', drive: 'Полный', transmission: 'Автомат', seats: 7 } },
+            { id: 3, brand: 'Porsche', model: '911 Turbo S', type: 'sport', year: 2024, price: 18500000, engine: '3.7 H6', power: '650 л.с.', accel: '2.7 с', speed: '330 км/ч', color: '#dc2626', desc: 'Легендарный спорткар с выдающейся динамикой и точным управлением.', specs: { fuel: 'Бензин', drive: 'Полный', transmission: 'PDK', seats: 4 } },
+            { id: 4, brand: 'Tesla', model: 'Model S Plaid', type: 'electric', year: 2024, price: 14500000, engine: 'Электро', power: '1020 л.с.', accel: '2.1 с', speed: '322 км/ч', color: '#ffffff', desc: 'Революционный электромобиль с запасом хода 600+ км и рекордным разгоном.', specs: { fuel: 'Электро', drive: 'Полный', transmission: '1-ступ', seats: 5 } },
+            { id: 5, brand: 'Audi', model: 'RS e-tron GT', type: 'electric', year: 2024, price: 13200000, engine: 'Электро', power: '646 л.с.', accel: '3.3 с', speed: '250 км/ч', color: '#7c3aed', desc: 'Электрический гран-туризмо с дизайном от Audi Sport и мощностью суперкара.', specs: { fuel: 'Электро', drive: 'Полный', transmission: '2-ступ', seats: 5 } },
+            { id: 6, brand: 'Lamborghini', model: 'Huracán', type: 'sport', year: 2024, price: 22000000, engine: '5.2 V10', power: '640 л.с.', accel: '2.9 с', speed: '325 км/ч', color: '#f59e0b', desc: 'Итальянский суперкар с атмосферным V10 и агрессивным дизайном.', specs: { fuel: 'Бензин', drive: 'Полный', transmission: 'Робот', seats: 2 } },
+            { id: 7, brand: 'Range Rover', model: 'Sport', type: 'suv', year: 2024, price: 11200000, engine: '4.4 V8', power: '530 л.с.', accel: '4.5 с', speed: '260 км/ч', color: '#065f46', desc: 'Премиальный внедорожник, сочетающий роскошь и внедорожные возможности.', specs: { fuel: 'Бензин', drive: 'Полный', transmission: 'Автомат', seats: 5 } },
+            { id: 8, brand: 'Toyota', model: 'Camry', type: 'sedan', year: 2024, price: 3200000, engine: '2.5 L4', power: '209 л.с.', accel: '8.3 с', speed: '210 км/ч', color: '#374151', desc: 'Надёжный бизнес-седан с отличной репутацией и экономичным расходом.', specs: { fuel: 'Бензин', drive: 'Передний', transmission: 'Автомат', seats: 5 } },
+            { id: 9, brand: 'Hyundai', model: 'Tucson', type: 'suv', year: 2024, price: 2800000, engine: '2.0 L4', power: '186 л.с.', accel: '9.5 с', speed: '195 км/ч', color: '#0ea5e9', desc: 'Современный компактный кроссовер с богатым оснащением и стильным дизайном.', specs: { fuel: 'Бензин', drive: 'Полный', transmission: 'Автомат', seats: 5 } },
+            { id: 10, brand: 'Ferrari', model: 'SF90 Stradale', type: 'sport', year: 2024, price: 35000000, engine: '4.0 V8+Электро', power: '1000 л.с.', accel: '2.5 с', speed: '340 км/ч', color: '#ef4444', desc: 'Гибридный суперкар Ferrari с системной мощностью 1000 л.с.', specs: { fuel: 'Гибрид', drive: 'Полный', transmission: 'Робот', seats: 2 } },
+            { id: 11, brand: 'Kia', model: 'EV6', type: 'electric', year: 2024, price: 4500000, engine: 'Электро', power: '325 л.с.', accel: '5.2 с', speed: '185 км/ч', color: '#14b8a6', desc: 'Стильный электрический кроссовер на платформе E-GMP с запасом хода 500 км.', specs: { fuel: 'Электро', drive: 'Полный', transmission: '1-ступ', seats: 5 } },
+            { id: 12, brand: 'Genesis', model: 'G80', type: 'sedan', year: 2024, price: 5200000, engine: '2.5 L4', power: '304 л.с.', accel: '6.5 с', speed: '230 км/ч', color: '#1e293b', desc: 'Премиальный седан от премиум-бренда Hyundai с роскошным интерьером.', specs: { fuel: 'Бензин', drive: 'Полный', transmission: 'Автомат', seats: 5 } }
+        ];
+
+        const brands = [
+            { name: 'Mercedes-Benz', logo: 'M', color: 'from-gray-400 to-gray-600' },
+            { name: 'BMW', logo: 'B', color: 'from-blue-500 to-blue-700' },
+            { name: 'Audi', logo: 'A', color: 'from-red-500 to-red-700' },
+            { name: 'Porsche', logo: 'P', color: 'from-yellow-500 to-red-600' },
+            { name: 'Tesla', logo: 'T', color: 'from-red-500 to-red-700' },
+            { name: 'Lamborghini', logo: 'L', color: 'from-yellow-400 to-orange-600' },
+            { name: 'Ferrari', logo: 'F', color: 'from-red-600 to-red-800' },
+            { name: 'Toyota', logo: 'T', color: 'from-red-500 to-red-700' },
+            { name: 'Hyundai', logo: 'H', color: 'from-blue-600 to-blue-800' },
+            { name: 'Kia', logo: 'K', color: 'from-red-500 to-red-700' },
+            { name: 'Genesis', logo: 'G', color: 'from-gray-600 to-gray-800' },
+            { name: 'Range Rover', logo: 'R', color: 'from-green-600 to-green-800' }
+        ];
+
+        const colors = [
+            { name: 'Белый', hex: '#ffffff' },
+            { name: 'Чёрный', hex: '#000000' },
+            { name: 'Серебристый', hex: '#c0c0c0' },
+            { name: 'Синий', hex: '#1e3a5f' },
+            { name: 'Красный', hex: '#dc2626' },
+            { name: 'Зелёный', hex: '#065f46' },
+            { name: 'Жёлтый', hex: '#f59e0b' },
+            { name: 'Фиолетовый', hex: '#7c3aed' }
+        ];
+
+        let cart = [];
+        let currentFilter = 'all';
+        let currentSort = 'price-asc';
+        let searchQuery = '';
+        let currentPage = 1;
+        const itemsPerPage = 6;
+        let selectedCar = cars[0];
+        let currentColor = colors[0].hex;
+        let showroomScene, showroomCamera, showroomRenderer, showroomCar;
+        let heroScene, heroCamera, heroRenderer, heroCar;
+
+        function formatPrice(price) {
+            return new Intl.NumberFormat('ru-RU').format(price) + ' ₽';
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            renderBrands();
+            renderCars();
+            renderShowroomModels();
+            renderColorPicker();
+            updateShowroomSpecs();
+            initHero3D();
+            initShowroom3D();
+            setupEventListeners();
+        });
+
+        function renderBrands() {
+            const grid = document.getElementById('brands-grid');
+            grid.innerHTML = brands.map(brand => `
+                <div class="glass-card p-6 rounded-2xl text-center cursor-pointer hover:scale-105 transition" onclick="filterByBrand('${brand.name}')">
+                    <div class="w-16 h-16 mx-auto mb-3 rounded-xl bg-gradient-to-br ${brand.color} flex items-center justify-center text-white font-bold text-2xl">${brand.logo}</div>
+                    <div class="font-semibold text-sm">${brand.name}</div>
+                </div>
+            `).join('');
+        }
+
+        function renderCars() {
+            const grid = document.getElementById('cars-grid');
+            let filtered = cars;
+            if (currentFilter !== 'all') filtered = filtered.filter(c => c.type === currentFilter);
+            if (searchQuery) {
+                const q = searchQuery.toLowerCase();
+                filtered = filtered.filter(c => c.brand.toLowerCase().includes(q) || c.model.toLowerCase().includes(q) || c.type.toLowerCase().includes(q));
+            }
+            filtered.sort((a, b) => {
+                switch(currentSort) {
+                    case 'price-asc': return a.price - b.price;
+                    case 'price-desc': return b.price - a.price;
+                    case 'name': return (a.brand + a.model).localeCompare(b.brand + b.model);
+                    case 'year': return b.year - a.year;
+                    default: return 0;
+                }
+            });
+            const totalPages = Math.ceil(filtered.length / itemsPerPage);
+            const start = (currentPage - 1) * itemsPerPage;
+            const paginated = filtered.slice(start, start + itemsPerPage);
+            grid.innerHTML = paginated.map((car, index) => `
+                <div class="glass-card rounded-2xl overflow-hidden slide-in" style="animation-delay: ${index * 0.1}s">
+                    <div class="car-image-container h-48 flex items-center justify-center relative">
+                        <div class="text-6xl" style="filter: drop-shadow(0 10px 20px rgba(0,0,0,0.5));">${getCarEmoji(car.type)}</div>
+                        <div class="absolute top-4 right-4 price-tag px-3 py-1 text-white font-bold text-sm">${formatPrice(car.price)}</div>
+                        <div class="absolute top-4 left-4"><span class="px-3 py-1 rounded-full bg-slate-800/80 text-xs font-medium text-gray-300 border border-slate-600">${car.year}</span></div>
+                    </div>
+                    <div class="p-6">
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="text-xl font-bold">${car.brand} ${car.model}</h3>
+                            <span class="text-xs px-2 py-1 rounded bg-slate-700 text-gray-300">${getTypeLabel(car.type)}</span>
+                        </div>
+                        <p class="text-gray-400 text-sm mb-4 line-clamp-2">${car.desc}</p>
+                        <div class="grid grid-cols-2 gap-2 mb-4">
+                            <div class="spec-badge px-3 py-2 rounded-lg text-xs"><i class="fas fa-cog mr-1 text-blue-400"></i>${car.engine}</div>
+                            <div class="spec-badge px-3 py-2 rounded-lg text-xs"><i class="fas fa-tachometer-alt mr-1 text-blue-400"></i>${car.power}</div>
+                            <div class="spec-badge px-3 py-2 rounded-lg text-xs"><i class="fas fa-stopwatch mr-1 text-blue-400"></i>${car.accel}</div>
+                            <div class="spec-badge px-3 py-2 rounded-lg text-xs"><i class="fas fa-gas-pump mr-1 text-blue-400"></i>${car.specs.fuel}</div>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="openCarModal(${car.id})" class="flex-1 btn-outline py-3 rounded-xl font-semibold text-sm">Подробнее</button>
+                            <button onclick="addToCart(${car.id})" class="btn-primary px-4 py-3 rounded-xl text-white"><i class="fas fa-plus"></i></button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+            renderPagination(totalPages);
+        }
+
+        function getCarEmoji(type) {
+            const emojis = { sedan: '🚗', suv: '🚙', sport: '🏎️', electric: '⚡' };
+            return emojis[type] || '🚗';
+        }
+
+        function getTypeLabel(type) {
+            const labels = { sedan: 'Седан', suv: 'SUV', sport: 'Спорт', electric: 'Электро' };
+            return labels[type] || type;
+        }
+
+        function renderPagination(totalPages) {
+            const pagination = document.getElementById('pagination');
+            if (totalPages <= 1) { pagination.innerHTML = ''; return; }
+            let html = '';
+            for (let i = 1; i <= totalPages; i++) {
+                html += `<button onclick="changePage(${i})" class="w-10 h-10 rounded-lg font-semibold transition ${i === currentPage ? 'bg-blue-500 text-white' : 'bg-slate-800 text-gray-400 hover:bg-slate-700'}">${i}</button>`;
+            }
+            pagination.innerHTML = html;
+        }
+
+        function changePage(page) {
+            currentPage = page;
+            renderCars();
+            document.getElementById('catalog').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function filterByBrand(brand) {
+            searchQuery = brand;
+            document.getElementById('search-input').value = brand;
+            currentPage = 1;
+            renderCars();
+            document.getElementById('catalog').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function setupEventListeners() {
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    currentFilter = btn.dataset.filter;
+                    currentPage = 1;
+                    renderCars();
+                });
+            });
+            document.getElementById('search-input').addEventListener('input', (e) => {
+                searchQuery = e.target.value;
+                currentPage = 1;
+                renderCars();
+            });
+            document.getElementById('sort-select').addEventListener('change', (e) => {
+                currentSort = e.target.value;
+                renderCars();
+            });
+        }
+
+        function addToCart(carId) {
+            const car = cars.find(c => c.id === carId);
+            if (!cart.find(item => item.id === carId)) {
+                cart.push(car);
+                updateCartUI();
+                showToast(`${car.brand} ${car.model} добавлен в корзину!`);
+            } else {
+                showToast('Этот автомобиль уже в корзине');
+            }
+        }
+
+        function addToCartFromModal() { if (selectedCar) { addToCart(selectedCar.id); closeCarModal(); } }
+        function addToCartFromShowroom() { if (selectedCar) addToCart(selectedCar.id); }
+
+        function removeFromCart(carId) {
+            cart = cart.filter(c => c.id !== carId);
+            updateCartUI();
+        }
+
+        function updateCartUI() {
+            const badge = document.getElementById('cart-badge');
+            const items = document.getElementById('cart-items');
+            const total = document.getElementById('cart-total');
+            if (cart.length > 0) { badge.textContent = cart.length; badge.classList.remove('hidden'); }
+            else { badge.classList.add('hidden'); }
+            if (cart.length === 0) {
+                items.innerHTML = `<div class="text-center py-12 text-gray-400"><i class="fas fa-shopping-cart text-4xl mb-4 opacity-30"></i><p>Корзина пуста</p></div>`;
+            } else {
+                items.innerHTML = cart.map(car => `
+                    <div class="flex items-center gap-4 p-4 bg-slate-800 rounded-xl">
+                        <div class="w-16 h-16 rounded-lg bg-slate-700 flex items-center justify-center text-2xl">${getCarEmoji(car.type)}</div>
+                        <div class="flex-1"><div class="font-semibold">${car.brand} ${car.model}</div><div class="text-blue-400 font-bold">${formatPrice(car.price)}</div></div>
+                        <button onclick="removeFromCart(${car.id})" class="p-2 hover:bg-red-500/20 text-red-400 rounded-lg transition"><i class="fas fa-trash"></i></button>
+                    </div>
+                `).join('');
+            }
+            const totalPrice = cart.reduce((sum, car) => sum + car.price, 0);
+            total.textContent = formatPrice(totalPrice);
+        }
+
+        function toggleCart() {
+            const modal = document.getElementById('cart-modal');
+            const panel = document.getElementById('cart-panel');
+            if (modal.classList.contains('hidden')) {
+                modal.classList.remove('hidden');
+                setTimeout(() => { panel.style.transform = 'translateX(0)'; }, 10);
+            } else {
+                panel.style.transform = 'translateX(100%)';
+                setTimeout(() => { modal.classList.add('hidden'); }, 300);
+            }
+        }
+
+        function checkout() {
+            if (cart.length === 0) { showToast('Корзина пуста!'); return; }
+            showToast('Заказ оформлен! Спасибо за покупку!');
+            cart = [];
+            updateCartUI();
+            toggleCart();
+        }
+
+        function openCarModal(carId) {
+            const car = cars.find(c => c.id === carId);
+            selectedCar = car;
+            document.getElementById('modal-car-name').textContent = `${car.brand} ${car.model}`;
+            document.getElementById('modal-car-price').textContent = formatPrice(car.price);
+            document.getElementById('modal-car-desc').textContent = car.desc;
+            document.getElementById('modal-car-engine').textContent = car.engine;
+            document.getElementById('modal-car-power').textContent = car.power;
+            document.getElementById('modal-car-accel').textContent = car.accel;
+            document.getElementById('modal-car-speed').textContent = car.speed;
+            document.getElementById('modal-car-image').innerHTML = `<div class="text-9xl" style="filter: drop-shadow(0 20px 40px rgba(0,0,0,0.5));">${getCarEmoji(car.type)}</div>`;
+            document.getElementById('car-modal').classList.remove('hidden');
+        }
+
+        function closeCarModal() { document.getElementById('car-modal').classList.add('hidden'); }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        function scrollToCatalog() { document.getElementById('catalog').scrollIntoView({ behavior: 'smooth' }); }
+        function scrollToShowroom() { document.getElementById('showroom').scrollIntoView({ behavior: 'smooth' }); }
+
+        function renderShowroomModels() {
+            const container = document.getElementById('showroom-models');
+            container.innerHTML = cars.slice(0, 6).map(car => `
+                <div onclick="selectShowroomCar(${car.id})" class="p-3 rounded-xl cursor-pointer transition ${selectedCar.id === car.id ? 'bg-blue-500/20 border border-blue-500/50' : 'bg-slate-800/50 hover:bg-slate-800 border border-transparent'}">
+                    <div class="font-semibold">${car.brand} ${car.model}</div>
+                    <div class="text-sm text-gray-400">${formatPrice(car.price)}</div>
+                </div>
+            `).join('');
+        }
+
+        function renderColorPicker() {
+            const container = document.getElementById('color-picker');
+            container.innerHTML = colors.map(color => `
+                <div onclick="selectColor('${color.hex}')" class="w-10 h-10 rounded-full cursor-pointer transition transform hover:scale-110 border-2 ${currentColor === color.hex ? 'border-white scale-110' : 'border-transparent'}" style="background: ${color.hex};" title="${color.name}"></div>
+            `).join('');
+        }
+
+        function selectShowroomCar(carId) {
+            selectedCar = cars.find(c => c.id === carId);
+            renderShowroomModels();
+            updateShowroomSpecs();
+            updateShowroom3D();
+        }
+
+        function selectColor(hex) {
+            currentColor = hex;
+            renderColorPicker();
+            updateShowroom3D();
+        }
+
+        function updateShowroomSpecs() {
+            const specs = document.getElementById('showroom-specs');
+            document.getElementById('showroom-price').textContent = formatPrice(selectedCar.price);
+            specs.innerHTML = `
+                <div class="flex justify-between py-2 border-b border-slate-700"><span class="text-gray-400">Двигатель</span><span class="font-medium">${selectedCar.engine}</span></div>
+                <div class="flex justify-between py-2 border-b border-slate-700"><span class="text-gray-400">Мощность</span><span class="font-medium">${selectedCar.power}</span></div>
+                <div class="flex justify-between py-2 border-b border-slate-700"><span class="text-gray-400">Разгон</span><span class="font-medium">${selectedCar.accel}</span></div>
+                <div class="flex justify-between py-2 border-b border-slate-700"><span class="text-gray-400">Макс. скорость</span><span class="font-medium">${selectedCar.speed}</span></div>
+                <div class="flex justify-between py-2 border-b border-slate-700"><span class="text-gray-400">Привод</span><span class="font-medium">${selectedCar.specs.drive}</span></div>
+                <div class="flex justify-between py-2"><span class="text-gray-400">Топливо</span><span class="font-medium">${selectedCar.specs.fuel}</span></div>
+            `;
+        }
+
+        function createStylizedCar(color) {
+            const carGroup = new THREE.Group();
+            const carColor = new THREE.Color(color);
+            const bodyMaterial = new THREE.MeshStandardMaterial({ color: carColor, metalness: 0.7, roughness: 0.3 });
+            const glassMaterial = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.9, roughness: 0.1, transparent: true, opacity: 0.8 });
+            const wheelMaterial = new THREE.MeshStandardMaterial({ color: 0x111111, metalness: 0.5, roughness: 0.8 });
+            const rimMaterial = new THREE.MeshStandardMaterial({ color: 0xcccccc, metalness: 0.9, roughness: 0.2 });
+            const lightMaterial = new THREE.MeshStandardMaterial({ color: 0xffffaa, emissive: 0xffffaa, emissiveIntensity: 0.5 });
+            const tailLightMaterial = new THREE.MeshStandardMaterial({ color: 0xff0000, emissive: 0xff0000, emissiveIntensity: 0.5 });
+            const chromeMaterial = new THREE.MeshStandardMaterial({ color: 0xeeeeee, metalness: 1.0, roughness: 0.1 });
+
+            // Main body (lower)
+            const bodyGeom = new THREE.BoxGeometry(4.2, 0.8, 1.8);
+            const body = new THREE.Mesh(bodyGeom, bodyMaterial);
+            body.position.y = 0.6;
+            body.castShadow = true;
+            carGroup.add(body);
+
+            // Upper body (cabin)
+            const cabinGeom = new THREE.BoxGeometry(2.4, 0.7, 1.4);
+            const cabin = new THREE.Mesh(cabinGeom, bodyMaterial);
+            cabin.position.y = 1.35;
+            cabin.position.x = -0.2;
+            cabin.castShadow = true;
+            carGroup.add(cabin);
+
+            // Windshield
+            const windshieldGeom = new THREE.PlaneGeometry(1.3, 0.6);
+            const windshield = new THREE.Mesh(windshieldGeom, glassMaterial);
+            windshield.position.set(1.05, 1.35, 0);
+            windshield.rotation.y = Math.PI / 2;
+            windshield.rotation.x = -0.3;
+            carGroup.add(windshield);
+
+            // Rear window
+            const rearWindowGeom = new THREE.PlaneGeometry(1.3, 0.6);
+            const rearWindow = new THREE.Mesh(rearWindowGeom, glassMaterial);
+            rearWindow.position.set(-1.45, 1.35, 0);
+            rearWindow.rotation.y = -Math.PI / 2;
+            rearWindow.rotation.x = 0.3;
+            carGroup.add(rearWindow);
+
+            // Side windows
+            const sideWindowGeom = new THREE.PlaneGeometry(1.8, 0.5);
+            const leftWindow = new THREE.Mesh(sideWindowGeom, glassMaterial);
+            leftWindow.position.set(-0.2, 1.35, 0.71);
+            carGroup.add(leftWindow);
+            const rightWindow = new THREE.Mesh(sideWindowGeom, glassMaterial);
+            rightWindow.position.set(-0.2, 1.35, -0.71);
+            rightWindow.rotation.y = Math.PI;
+            carGroup.add(rightWindow);
+
+            // Hood
+            const hoodGeom = new THREE.BoxGeometry(1.2, 0.1, 1.6);
+            const hood = new THREE.Mesh(hoodGeom, bodyMaterial);
+            hood.position.set(1.5, 1.05, 0);
+            carGroup.add(hood);
+
+            // Trunk
+            const trunkGeom = new THREE.BoxGeometry(0.8, 0.1, 1.6);
+            const trunk = new THREE.Mesh(trunkGeom, bodyMaterial);
+            trunk.position.set(-1.8, 1.05, 0);
+            carGroup.add(trunk);
+
+            // Headlights
+            const headlightGeom = new THREE.BoxGeometry(0.2, 0.25, 0.4);
+            const leftHeadlight = new THREE.Mesh(headlightGeom, lightMaterial);
+            leftHeadlight.position.set(2.15, 0.7, 0.6);
+            carGroup.add(leftHeadlight);
+            const rightHeadlight = new THREE.Mesh(headlightGeom, lightMaterial);
+            rightHeadlight.position.set(2.15, 0.7, -0.6);
+            carGroup.add(rightHeadlight);
+
+            // Taillights
+            const taillightGeom = new THREE.BoxGeometry(0.15, 0.2, 0.35);
+            const leftTaillight = new THREE.Mesh(taillightGeom, tailLightMaterial);
+            leftTaillight.position.set(-2.15, 0.75, 0.6);
+            carGroup.add(leftTaillight);
+            const rightTaillight = new THREE.Mesh(taillightGeom, tailLightMaterial);
+            rightTaillight.position.set(-2.15, 0.75, -0.6);
+            carGroup.add(rightTaillight);
+
+            // Grille
+            const grilleGeom = new THREE.BoxGeometry(0.1, 0.4, 1.0);
+            const grille = new THREE.Mesh(grilleGeom, chromeMaterial);
+            grille.position.set(2.16, 0.6, 0);
+            carGroup.add(grille);
+
+            // Wheels
+            const wheelPositions = [
+                { x: 1.3, z: 0.85 }, { x: 1.3, z: -0.85 },
+                { x: -1.3, z: 0.85 }, { x: -1.3, z: -0.85 }
+            ];
+            wheelPositions.forEach(pos => {
+                const wheelGroup = new THREE.Group();
+                const tireGeom = new THREE.CylinderGeometry(0.35, 0.35, 0.25, 32);
+                tireGeom.rotateZ(Math.PI / 2);
+                const tire = new THREE.Mesh(tireGeom, wheelMaterial);
+                tire.castShadow = true;
+                wheelGroup.add(tire);
+                const rimGeom = new THREE.CylinderGeometry(0.22, 0.22, 0.26, 16);
+                rimGeom.rotateZ(Math.PI / 2);
+                const rim = new THREE.Mesh(rimGeom, rimMaterial);
+                wheelGroup.add(rim);
+                wheelGroup.position.set(pos.x, 0.35, pos.z);
+                carGroup.add(wheelGroup);
+            });
+
+            // Bumpers
+            const bumperGeom = new THREE.BoxGeometry(0.2, 0.3, 1.8);
+            const frontBumper = new THREE.Mesh(bumperGeom, chromeMaterial);
+            frontBumper.position.set(2.2, 0.4, 0);
+            carGroup.add(frontBumper);
+            const rearBumper = new THREE.Mesh(bumperGeom, chromeMaterial);
+            rearBumper.position.set(-2.2, 0.4, 0);
+            carGroup.add(rearBumper);
+
+            // Mirrors
+            const mirrorGeom = new THREE.BoxGeometry(0.2, 0.15, 0.25);
+            const leftMirror = new THREE.Mesh(mirrorGeom, bodyMaterial);
+            leftMirror.position.set(0.8, 1.5, 0.85);
+            carGroup.add(leftMirror);
+            const rightMirror = new THREE.Mesh(mirrorGeom, bodyMaterial);
+            rightMirror.position.set(0.8, 1.5, -0.85);
+            carGroup.add(rightMirror);
+
+            return carGroup;
+        }
+
+        function initHero3D() {
+            const canvas = document.getElementById('hero-canvas');
+            const container = document.getElementById('hero-canvas-container');
+            heroScene = new THREE.Scene();
+            heroCamera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
+            heroCamera.position.set(5, 3, 5);
+            heroRenderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+            heroRenderer.setSize(container.clientWidth, container.clientHeight);
+            heroRenderer.setPixelRatio(window.devicePixelRatio);
+            const ambientLight = new THREE.AmbientLight(0x404040, 2);
+            heroScene.add(ambientLight);
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 2);
+            directionalLight.position.set(5, 10, 7);
+            heroScene.add(directionalLight);
+            const pointLight = new THREE.PointLight(0x3b82f6, 1, 100);
+            pointLight.position.set(-5, 5, -5);
+            heroScene.add(pointLight);
+            heroCar = createStylizedCar(0xc0c0c0);
+            heroScene.add(heroCar);
+            const floorGeometry = new THREE.PlaneGeometry(20, 20);
+            const floorMaterial = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.2 });
+            const floor = new THREE.Mesh(floorGeometry, floorMaterial);
+            floor.rotation.x = -Math.PI / 2;
+            floor.position.y = -0.5;
+            heroScene.add(floor);
+            const gridHelper = new THREE.GridHelper(20, 20, 0x3b82f6, 0x334155);
+            gridHelper.position.y = -0.49;
+            heroScene.add(gridHelper);
+            function animate() {
+                requestAnimationFrame(animate);
+                if (heroCar) heroCar.rotation.y += 0.005;
+                heroRenderer.render(heroScene, heroCamera);
+            }
+            animate();
+            window.addEventListener('resize', () => {
+                heroCamera.aspect = container.clientWidth / container.clientHeight;
+                heroCamera.updateProjectionMatrix();
+                heroRenderer.setSize(container.clientWidth, container.clientHeight);
+            });
+        }
+
+        function initShowroom3D() {
+            const canvas = document.getElementById('showroom-canvas');
+            const wrapper = document.getElementById('showroom-canvas-wrapper');
+            showroomScene = new THREE.Scene();
+            showroomScene.background = new THREE.Color(0x0f172a);
+            showroomCamera = new THREE.PerspectiveCamera(45, wrapper.clientWidth / wrapper.clientHeight, 0.1, 1000);
+            showroomCamera.position.set(6, 4, 6);
+            showroomRenderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+            showroomRenderer.setSize(wrapper.clientWidth, wrapper.clientHeight);
+            showroomRenderer.setPixelRatio(window.devicePixelRatio);
+            showroomRenderer.shadowMap.enabled = true;
+            showroomRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            const controls = new THREE.OrbitControls(showroomCamera, showroomRenderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.minDistance = 3;
+            controls.maxDistance = 15;
+            controls.maxPolarAngle = Math.PI / 2 - 0.1;
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            showroomScene.add(ambientLight);
+            const mainLight = new THREE.DirectionalLight(0xffffff, 1.5);
+            mainLight.position.set(5, 10, 5);
+            mainLight.castShadow = true;
+            showroomScene.add(mainLight);
+            const fillLight = new THREE.DirectionalLight(0x60a5fa, 0.5);
+            fillLight.position.set(-5, 5, -5);
+            showroomScene.add(fillLight);
+            const rimLight = new THREE.SpotLight(0xa78bfa, 1);
+            rimLight.position.set(0, 8, -8);
+            rimLight.lookAt(0, 0, 0);
+            showroomScene.add(rimLight);
+            const floorGeometry = new THREE.CircleGeometry(10, 64);
+            const floorMaterial = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.9, roughness: 0.1 });
+            const floor = new THREE.Mesh(floorGeometry, floorMaterial);
+            floor.rotation.x = -Math.PI / 2;
+            floor.position.y = -0.5;
+            floor.receiveShadow = true;
+            showroomScene.add(floor);
+            const grid = new THREE.GridHelper(20, 40, 0x3b82f6, 0x1e293b);
+            grid.position.y = -0.49;
+            showroomScene.add(grid);
+            showroomCar = createStylizedCar(currentColor);
+            showroomScene.add(showroomCar);
+            function animate() {
+                requestAnimationFrame(animate);
+                controls.update();
+                showroomRenderer.render(showroomScene, showroomCamera);
+            }
+            animate();
+            window.addEventListener('resize', () => {
+                showroomCamera.aspect = wrapper.clientWidth / wrapper.clientHeight;
+                showroomCamera.updateProjectionMatrix();
+                showroomRenderer.setSize(wrapper.clientWidth, wrapper.clientHeight);
+            });
+        }
+
+        function updateShowroom3D() {
+            if (showroomScene && showroomCar) {
+                showroomScene.remove(showroomCar);
+                showroomCar = createStylizedCar(currentColor);
+                showroomScene.add(showroomCar);
+            }
+        }
+    </script>
+</body>
+</html>
